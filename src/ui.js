@@ -239,7 +239,7 @@ export class UI {
     return m;
   }
   welcome() {
-    setTimeout(() => this.modal(`<h2>Konstantiniyye, 1453</h2><p class="cinzel" style="font-size:13px;color:var(--gold)">The city is yours, Sultan</p><div class="ornament"></div>
+    setTimeout(() => this.modal(`<h2>Golden Horn</h2><p class="cinzel" style="font-size:15px;margin:0">Konstantiniyye, 1453</p><p class="cinzel" style="font-size:13px;color:var(--gold)">The city is yours, Sultan</p><div class="ornament"></div>
       <p>The ancient capital is half empty after the siege. Bring people back: build homes around the Grand Bazaar, feed them, give them faith, and grow peasants into artisans and merchants.</p>
       <p style="font-size:14px;color:var(--ink2)">One finger moves the map, pinch zooms, twist rotates. Tap a district across the water to claim it. The city keeps living while you are away.</p>
       <div class="btns"><div class="btn" data-close>Begin</div></div>`), 400);
@@ -254,13 +254,13 @@ export class UI {
       ${rep.seconds >= 24 * 3600 ? '<p style="font-size:13px;color:var(--ink2)">The city records up to 24 hours at a time.</p>' : ''}<div class="btns"><div class="btn" data-close>Continue</div></div>`);
   }
   menu() {
-    const m = this.modal(`<h2>Konstantiniyye</h2><div class="ornament"></div>
+    const m = this.modal(`<h2>Golden Horn</h2><div class="ornament"></div>
       <p style="font-size:14px;color:var(--ink2)">Saved on this device automatically.</p>
       <div class="btns"><div class="btn" data-close>Resume</div><div class="btn ghost" data-save>Save now</div></div>
       <div class="btns"><div class="btn red" data-reset>New game</div></div>`);
     m.querySelector('[data-save]').onclick = () => { this.g.save(); this.toast('Saved'); m.classList.remove('on'); };
     m.querySelector('[data-reset]').onclick = () => {
-      if (m.dataset.confirm) { localStorage.removeItem('konstantiniyye-save-v1'); this.g.save = () => { }; location.reload(); }
+      if (m.dataset.confirm) { localStorage.removeItem('goldenhorn-save-v1'); this.g.save = () => { }; location.reload(); }
       else { m.dataset.confirm = 1; m.querySelector('[data-reset]').textContent = 'Tap again to erase your city'; }
     };
     delete m.dataset.confirm;

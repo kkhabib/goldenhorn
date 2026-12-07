@@ -16,7 +16,7 @@ import { UI } from './ui.js';
 import { mulberry32 } from './noise.js';
 import { Boats } from './boats.js';
 
-const SAVE_KEY = 'konstantiniyye-save-v1';
+const SAVE_KEY = 'goldenhorn-save-v1';
 const BASE = import.meta.env.BASE_URL;
 const lbar = document.getElementById('lbar');
 const progress = p => { lbar.style.width = (p * 100) + '%'; return new Promise(r => setTimeout(r, 0)); };

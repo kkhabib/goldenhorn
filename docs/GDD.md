@@ -1,4 +1,4 @@
-# Konstantiniyye 1453: game design (v0.1)
+# Golden Horn: game design (v0.1)
 
 A personal, long-running city builder set in Ottoman Istanbul, played as a PWA on iPhone 17 Pro Max in landscape. It takes Anno 1404's economy and island play and Age of Empires' sense of history, in a stylized 3D look.
 
