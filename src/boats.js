@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import * as M from './models.js';
+import { Sprite } from 'pixi.js';
+import { isoX, isoY } from './iso.js';
 import { mulberry32 } from './noise.js';
 
 // Ambient sea traffic: caiques and galleys sailing the Bosphorus, Golden Horn and Marmara.
@@ -11,20 +11,18 @@ export class Boats {
     this.sea = [];
     for (let y = 2; y < map.H - 2; y += 2) for (let x = 2; x < map.W - 2; x += 2) if (map.sd[y * map.W + x] < -1.6) this.sea.push([x + 0.5, y + 0.5]);
     this.list = [];
-    const mk = (geo, n, speed, scale) => {
-      const im = new THREE.InstancedMesh(geo, game.pools.mat, n);
-      im.castShadow = true; im.frustumCulled = false;
-      scene.add(im);
+    this.layer = game.world.boatsLayer; this.tex = game.world.tex;
+    const mk = (kind, n, speed) => {
       for (let i = 0; i < n; i++) {
         const [x, z] = this.pickNear(null);
-        const b = { im, i, x, z, hd: r() * 6.28, speed: speed * (0.7 + r() * 0.6), scale, ph: r() * 6 };
+        const b = { kind, x, z, hd: r() * 6.28, speed: speed * (0.7 + r() * 0.6), ph: r() * 6, sp: new Sprite(this.tex[kind + '_0']) };
         b.tg = this.pickNear(b);
+        this.layer.addChild(b.sp);
         this.list.push(b);
       }
     };
-    // bias spawns near the city
-    mk(M.boat(), 70, 0.9, 1.4);
-    mk(M.galley(), 14, 1.4, 1.5);
+    mk('boat', 70, 0.9);
+    mk('galley', 14, 1.4);
   }
   pickNear(b) {
     const r = this.r;
@@ -53,8 +51,6 @@ export class Boats {
     return true;
   }
   update(dt, time) {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
-    const dirty = new Set();
     for (const b of this.list) {
       const dx = b.tg[0] - b.x, dz = b.tg[1] - b.z, d = Math.hypot(dx, dz);
       if (d < 1) b.tg = this.pickNear(b);
@@ -64,10 +60,13 @@ export class Boats {
       const sp = b.speed * (Math.abs(diff) > 1 ? 0.4 : 1);
       const nx = b.x + Math.sin(b.hd) * sp * dt, nz = b.z + Math.cos(b.hd) * sp * dt;
       if (this.isSea(nx, nz, 0.6)) { b.x = nx; b.z = nz; } else { b.hd += dt * 2; b.tg = this.pickNear(b); }
-      e.set(Math.sin(time * 1.3 + b.ph) * 0.04, b.hd + Math.PI, Math.sin(time * 1.1 + b.ph) * 0.06);
-      q.setFromEuler(e); p.set(b.x, Math.sin(time * 1.7 + b.ph) * 0.015, b.z); s.setScalar(b.scale);
-      m.compose(p, q, s); b.im.setMatrixAt(b.i, m); dirty.add(b.im);
+      // the baked sprites face 8 headings; pick the nearest one
+      const k = ((Math.round((b.hd + Math.PI) / (Math.PI / 4)) % 8) + 8) % 8;
+      const name = b.kind + '_' + k;
+      if (b.name !== name) { b.sp.texture = this.tex[name]; b.name = name; }
+      b.sp.position.set(isoX(b.x, b.z), isoY(b.x, b.z) + Math.sin(time * 1.7 + b.ph) * 0.8);
+      b.sp.zIndex = b.x + b.z;
     }
-    for (const im of dirty) im.instanceMatrix.needsUpdate = true;
+    this.layer.sortableChildren = true;
   }
 }

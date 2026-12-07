@@ -1,7 +1,5 @@
-import * as THREE from 'three';
 import { BUILDINGS, CATS, GOODS, GOOD_ORDER, TIERS, ERAS, REGION_COST } from './data.js';
 import { ICONS } from './icons.js';
-import * as M from './models.js';
 import { view } from './view.js';
 
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -50,28 +48,8 @@ export class UI {
   }
 
   renderThumbs() {
-    const size = 152;
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setSize(size, size * 0.74); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
-    const sc = new THREE.Scene();
-    sc.add(new THREE.HemisphereLight('#dde8f5', '#7a6a50', 1.6));
-    const dl = new THREE.DirectionalLight('#ffe6c0', 2.6); dl.position.set(-3, 5, 4); sc.add(dl);
-    const cam = new THREE.PerspectiveCamera(30, 1 / 0.74, 0.1, 100);
-    const out = {};
-    r.localClippingEnabled = true;
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01)] });
-    for (const type of Object.keys(BUILDINGS)) {
-      const key = type === 'house' ? 'house1' : type;
-      const geo = M.MODELS[key][type === 'house' ? 2 : type === 'road' ? 15 : 0];
-      const mesh = new THREE.Mesh(geo, mat); sc.add(mesh);
-      const bb = new THREE.Box3().setFromObject(mesh); bb.min.y = Math.max(bb.min.y, 0);
-      const c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()).length();
-      cam.position.set(c.x + s * 0.8, c.y + s * 0.75, c.z + s * 1.1); cam.lookAt(c);
-      r.render(sc, cam);
-      out[type] = r.domElement.toDataURL();
-      sc.remove(mesh);
-    }
-    r.dispose(); r.forceContextLoss?.();
+    const out = {}, base = import.meta.env.BASE_URL;
+    for (const type of Object.keys(BUILDINGS)) out[type] = base + 'sprites/thumb_' + type + '.png';
     return out;
   }
 

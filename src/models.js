@@ -13,7 +13,7 @@ export const P = {
   cloth1: '#a8302f', cloth2: '#2a5f86', cloth3: '#d2a03d', cloth4: '#3f7a52', water: '#4c9fb0', sheep: '#ece6d8', earth: '#8f7c5c',
 };
 
-class B {
+export class B {
   constructor() { this.parts = []; }
   add(g, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
     g = g.index ? g.toNonIndexed() : g;
@@ -148,7 +148,7 @@ function plinth(b, w, d, color = P.stoneD, top = '#a8996f') {
   return b;
 }
 function shrub(b, x, z, s = 1, c = P.leaf) { b.sphere(0.07 * s, x, 0.07 * s, z, c, 1, 0.85, 1, 0); b.sphere(0.05 * s, x + 0.05 * s, 0.05 * s, z + 0.02, P.leaf2, 1, 0.9, 1, 0); }
-function tree(b, x, z, s = 1) { b.cyl(0.018 * s, 0.026 * s, 0.16 * s, x, 0.03, z, P.woodD, 5); b.sphere(0.12 * s, x, 0.26 * s, z, P.leaf, 1, 0.9, 1, 1); b.sphere(0.08 * s, x + 0.07 * s, 0.22 * s, z + 0.04 * s, P.leaf2, 1, 0.9, 1, 0); }
+function tree(b, x, z, s = 1) { b.cyl(0.018 * s, 0.026 * s, 0.16 * s, x, 0.03, z, P.woodD, 5); foliage(b, x, 0.25 * s, z, 0.12 * s, 0.1 * s, 0.12 * s, 12, 0.05 * s, ['#43642a', P.leaf, P.leaf2, '#6e923c'], Math.abs((x * 977 + z * 131) * 1000 | 0) + 7); }
 function cypress(b, x, z, s = 1) { b.cyl(0.012 * s, 0.018 * s, 0.06 * s, x, 0.03, z, P.woodD, 5); b.cone(0.07 * s, 0.5 * s, x, 0.07 * s, z, P.cypress, 8); b.cone(0.055 * s, 0.25 * s, x, 0.42 * s, z, '#2f4a30', 8); }
 function fence(b, x0, z0, x1, z1, c = P.wood, h = 0.06) {
   const L = Math.hypot(x1 - x0, z1 - z0), a = -Math.atan2(z1 - z0, x1 - x0);
@@ -652,9 +652,68 @@ export function wallTower() {
 }
 
 // ---------- nature & boats ----------
-export function treeCypress() { const b = new B(); b.cyl(0.018, 0.026, 0.08, 0, 0, 0, P.woodD, 5); b.cone(0.085, 0.42, 0, 0.06, 0, P.cypress, 8); b.cone(0.07, 0.32, 0, 0.32, 0, '#2f4b2f', 8); b.cone(0.045, 0.18, 0, 0.56, 0, '#33502f', 7); return b.build(0.3, 0.5); }
-export function treeRound() { const b = new B(); b.cyl(0.022, 0.035, 0.18, 0, 0, 0, P.woodD, 6); b.sphere(0.17, 0, 0.3, 0, '#56762f', 1, 0.85, 1, 1); b.sphere(0.12, 0.1, 0.26, 0.05, '#4d6c2a', 1, 0.9, 1, 0); b.sphere(0.11, -0.08, 0.36, -0.04, '#668a38', 1, 0.9, 1, 0); return b.build(0.4, 0.45); }
-export function treePine() { const b = new B(); b.cyl(0.018, 0.03, 0.34, 0, 0, 0, '#6b4a2f', 6); b.sphere(0.2, 0, 0.38, 0, '#456126', 1, 0.42, 1, 1); b.sphere(0.12, 0.12, 0.42, 0.04, '#506d2c', 1, 0.45, 1, 0); return b.build(0.25, 0.4); }
+// Leafy trees made of many small clumps, so the baked sprites read as foliage rather than cones.
+function foliage(b, cx, cy, cz, rx, ry, rz, n, rs, cols, seed) {
+  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) {
+    let u = rnd() * 2 - 1, v = rnd() * 2 - 1, w = rnd() * 2 - 1; const L = Math.hypot(u, v, w) || 1;
+    const k = (0.55 + 0.45 * Math.pow(rnd(), 0.5)) / L;
+    const top = (v * k + 1) / 2;
+    const ci = Math.min(cols.length - 1, Math.floor(top * cols.length * 0.8 + rnd() * cols.length * 0.4));
+    b.sphere(rs * (0.7 + rnd() * 0.6), cx + u * k * rx, cy + v * k * ry, cz + w * k * rz, cols[ci], 1, 0.8 + rnd() * 0.3, 1, 0);
+  }
+}
+export function treeCypress(seed = 3) {
+  const b = new B(); b.cyl(0.014, 0.02, 0.1, 0, 0, 0, P.woodD, 5);
+  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cols = ['#24402a', '#2c4b2d', '#345834', '#3e6538'];
+  for (let i = 0; i < 13; i++) {
+    const t = i / 12, y = 0.07 + t * 0.6, r = 0.075 * (1 - t * 0.78) + 0.012;
+    for (let j = 0; j < 4; j++) { const a = rnd() * 6.28; b.sphere(r * (0.75 + rnd() * 0.4), Math.cos(a) * r * 0.45, y, Math.sin(a) * r * 0.45, cols[Math.min(3, (t * 2.2 + rnd() * 1.8) | 0)], 1, 1.3, 1, 0); }
+  }
+  return b.build(0.35, 0.5);
+}
+export function treeRound(seed = 5) {
+  const b = new B();
+  b.cyl(0.02, 0.034, 0.26, 0, 0, 0, '#5a4330', 6);
+  b.cyl(0.01, 0.016, 0.12, 0.05, 0.2, 0, '#5a4330', 5);
+  foliage(b, 0, 0.36, 0, 0.2, 0.15, 0.2, 26, 0.075, ['#3f5f25', '#4b6e2a', '#587d31', '#6b8f3a'], seed);
+  return b.build(0.45, 0.5);
+}
+export function treePine(seed = 9) { // umbrella (stone) pine, typical of the Bosphorus shores
+  const b = new B();
+  b.cyl(0.013, 0.024, 0.42, 0, 0, 0, '#6b4a2f', 6);
+  b.cyl(0.008, 0.012, 0.12, 0.05, 0.36, 0.02, '#6b4a2f', 5);
+  foliage(b, 0.02, 0.47, 0, 0.23, 0.065, 0.21, 30, 0.062, ['#34501f', '#3f5d24', '#4b6c2a', '#5a7c31'], seed);
+  return b.build(0.3, 0.45);
+}
+// ground decoration: bushes, rocks, wildflowers
+export function bush(seed = 3) { const b = new B(); foliage(b, 0, 0.06, 0, 0.11, 0.06, 0.1, 10, 0.045, ['#4a6d2a', '#587d30', '#6a9038', '#7da043'], seed); return b.build(0.35, 0.12); }
+export function rock(seed = 5) {
+  const b = new B(); let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.IcosahedronGeometry(0.05 + rnd() * 0.05, 0); const p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) * (0.8 + rnd() * 0.4), p.getY(k) * (0.5 + rnd() * 0.3), p.getZ(k) * (0.8 + rnd() * 0.4));
+    b.add(g, ['#9a9284', '#8a8476', '#a8a090'][i], (rnd() - 0.5) * 0.12, 0.02, (rnd() - 0.5) * 0.12, rnd() * 6);
+  }
+  return b.build(0.3, 0.1);
+}
+export function flowers(seed = 7) {
+  const b = new B(); let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cols = ['#e8d24a', '#f2f0e6', '#c0443a', '#b26ad0'], c = cols[(rnd() * 4) | 0];
+  for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.16; b.sphere(0.012, Math.cos(a) * r, 0.02, Math.sin(a) * r, rnd() < 0.7 ? c : '#5d8a34', 1, 1, 1, 0); }
+  return b.build(0, 0.1);
+}
+// townsfolk for the streets (kaftan, sash, turban)
+export function person(robe, sash, turban = '#f1ebdf') {
+  const b = new B();
+  b.cyl(0.024, 0.036, 0.1, 0, 0, 0, robe, 8);
+  b.cyl(0.025, 0.025, 0.014, 0, 0.068, 0, sash, 8);
+  b.cyl(0.017, 0.023, 0.036, 0, 0.094, 0, robe, 8);
+  b.sphere(0.016, 0, 0.142, 0, '#d9a882', 1, 1, 1, 1);
+  b.sphere(0.021, 0, 0.16, 0, turban, 1, 0.75, 1, 1);
+  return b.build(0.12, 0.1);
+}
 // far-distance versions of the trees: a handful of triangles each
 export function treeCypressLo() { const b = new B(); const g = new THREE.ConeGeometry(0.08, 0.66, 5, 1); g.translate(0, 0.39, 0); b.add(g, P.cypress, 0, 0, 0); return b.build(0.3, 0.5); }
 export function treeRoundLo() { const b = new B(); const g = new THREE.IcosahedronGeometry(0.19, 0); g.scale(1, 0.85, 1); g.translate(0, 0.32, 0); b.add(g, '#56762f', 0, 0, 0); return b.build(0.4, 0.45); }
