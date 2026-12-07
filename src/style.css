@@ -7,9 +7,10 @@
   --red: #a8322b; --green: #4e7a3a; --turq: #2f8a86;
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px);
 }
-body.rot { --sl: 0px; --sr: 0px; --sb: 0px; --st: 0px; }
+/* upright phone: the game is drawn rotated clockwise, so the notch side becomes the game's left edge */
+body.rot { --sl: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-bottom, 0px); --sb: env(safe-area-inset-left, 0px); --st: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1a22; overscroll-behavior: none; }
+html, body { margin: 0; position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; background: #0f1a22; overscroll-behavior: none; }
 body { font-family: 'EB Garamond', Georgia, serif; color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-font-smoothing: antialiased; }
 #app { position: fixed; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; }
 canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
@@ -156,4 +157,4 @@ body.compact #mini { width: 90px; }
 body.compact .cat { padding: 5px 10px 5px 6px; font-size: 11px; }
 body.compact .cat .ci { width: 24px; height: 24px; }
 body.compact #build { max-width: calc(100% - 200px); }
-body.narrow .cat span { display: none; } body.narrow .cat { padding: 5px; }
+body.narrow .cat span:not(.ci) { display: none; } body.narrow .cat { padding: 5px; }

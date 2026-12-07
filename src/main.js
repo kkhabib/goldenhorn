@@ -28,7 +28,11 @@ class Game {
     view.update();
     const canvas = document.getElementById('c');
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Phones: render below the 3x screen density and adapt it to the measured frame rate.
+    this.mobile = matchMedia('(pointer: coarse)').matches;
+    this.dprMax = Math.min(window.devicePixelRatio, this.mobile ? 1.6 : 2);
+    this.dpr = this.dprMax;
+    renderer.setPixelRatio(this.dpr);
     renderer.setSize(view.W, view.H, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
@@ -45,7 +49,8 @@ class Game {
     scene.add(hemi);
     const sun = this.sun = new THREE.DirectionalLight('#ffe1b5', 2.9);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(this.mobile ? 1024 : 2048);
+    sun.shadow.autoUpdate = false;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
     scene.add(sun, sun.target);
 
@@ -84,8 +89,15 @@ class Game {
 
     // camera start
     const [sx, sz] = this.geo(41.0105, 28.9665);
-    const st = this.sim.s.cam || { x: sx, z: sz + 2, d: 20, yaw: 0.5 };
-    this.rig.flyTo(st.x, st.z, st.d); this.rig.yaw = st.yaw;
+    // Open on the player's city: the middle of their buildings, at a close angled view.
+    let st = this.sim.s.cam || { x: sx, z: sz + 2, d: 20, yaw: 0.5 };
+    const mk = this.sim.s.b.find(b => b.type === 'market') || { x: sx, y: sz, w: 0, d: 0 };
+    const own = this.sim.s.b.filter(b => b.type === 'house' && Math.hypot(b.x - mk.x, b.y - mk.y) < 45);
+    if (own.length) {
+      const cx = own.reduce((a, b) => a + b.x + b.w / 2, 0) / own.length, cz = own.reduce((a, b) => a + b.y + b.d / 2, 0) / own.length;
+      if (Math.hypot(st.x - cx, st.z - cz) > 40 || st.d > 60) st = { x: cx, z: cz + 2, d: 20, yaw: st.yaw ?? 0.5 };
+    }
+    this.rig.flyTo(st.x, st.z, Math.min(st.d, 60)); this.rig.yaw = st.yaw;
     this.rig.onTap = (x, y) => this.tap(x, y);
     this.rig.onDrag = (ph, x, y) => this.drag(ph, x, y);
     this.rig.onHover = (x, y) => { if (this.mode) this.moveGhost(x, y); };
@@ -109,6 +121,7 @@ class Game {
       }
     });
     addEventListener('pagehide', () => this.save());
+    setInterval(() => { if (view.changed()) this.resize(); }, 500);
     setInterval(() => this.save(), 15000);
 
     this.last = performance.now(); this.time = 0;
@@ -124,6 +137,18 @@ class Game {
     s.cam = { x: this.rig.target.x, z: this.rig.target.z, d: this.rig.dist, yaw: this.rig.yaw };
     const clean = { ...s, b: s.b.map(({ cov, h, ga, eff, st, ...rest }) => rest) };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(clean)); } catch (e) { }
+  }
+
+  adaptResolution(raw) {
+    const a = this.perf || (this.perf = { n: 0, sum: 0 });
+    if (raw > 0.2) return; // tab switch or hitch, not a real frame
+    a.n++; a.sum += raw;
+    if (a.n < 90) return;
+    const avg = a.sum / a.n; a.n = 0; a.sum = 0;
+    let d = this.dpr;
+    if (avg > 0.021 && d > 0.75) d = Math.max(0.75, d - 0.2);
+    else if (avg < 0.0175 && d < this.dprMax) d = Math.min(this.dprMax, d + 0.1);
+    if (d !== this.dpr) { this.dpr = d; this.renderer.setPixelRatio(d); this.renderer.setSize(view.W, view.H, false); }
   }
 
   resize() {
@@ -209,23 +234,49 @@ class Game {
         const arr = this.treeCells.get(i) || []; arr.push([key, lists[key].length - 1]); this.treeCells.set(i, arr);
       }
     }
+    // Trees live in 48x48-tile chunks so the camera and the shadow pass only draw what is near,
+    // and far chunks switch to a low-poly version.
     const geos = { cy: M.treeCypress(), rd: M.treeRound(), pn: M.treePine() };
-    this.treeMeshes = {};
-    for (const k of Object.keys(lists)) {
-      const im = new THREE.InstancedMesh(geos[k], this.pools.mat, lists[k].length);
-      const c = new THREE.Color();
-      lists[k].forEach((m, i) => { im.setMatrixAt(i, m); const v = r(); c.setRGB(0.82 + v * 0.3, 0.85 + v * 0.25 + r() * 0.06, 0.8 + r() * 0.2); im.setColorAt(i, c); });
+    this.treeLo = { cy: M.treeCypressLo(), rd: M.treeRoundLo(), pn: M.treePineLo() };
+    this.treeHi = geos;
+    const CS = 48, ncx = Math.ceil(map.W / CS);
+    const buckets = new Map();
+    this.treeRef = { cy: [], rd: [], pn: [] };
+    for (const k of Object.keys(lists)) lists[k].forEach((m, i) => {
+      const x = m.elements[12], z = m.elements[14];
+      const key = k + ':' + (Math.floor(z / CS) * ncx + Math.floor(x / CS));
+      let bk = buckets.get(key); if (!bk) { bk = { k, cx: (Math.floor(x / CS) + 0.5) * CS, cz: (Math.floor(z / CS) + 0.5) * CS, list: [] }; buckets.set(key, bk); }
+      this.treeRef[k][i] = [bk, bk.list.length]; bk.list.push(m);
+    });
+    this.treeChunks = [];
+    const c = new THREE.Color();
+    for (const bk of buckets.values()) {
+      const im = new THREE.InstancedMesh(geos[bk.k], this.pools.mat, bk.list.length);
+      bk.list.forEach((m, i) => { im.setMatrixAt(i, m); const v = r(); c.setRGB(0.82 + v * 0.3, 0.85 + v * 0.25 + r() * 0.06, 0.8 + r() * 0.2); im.setColorAt(i, c); });
+      im.computeBoundingSphere();
       im.castShadow = true; im.receiveShadow = true;
-      this.scene.add(im); this.treeMeshes[k] = im;
+      this.scene.add(im); bk.mesh = im; bk.lod = 0; this.treeChunks.push(bk);
     }
     this.treeCount = lists.cy.length + lists.rd.length + lists.pn.length;
+  }
+  updateTrees(tg, D, shadowExt) {
+    const vis = D * 3.2 + 70, hi = D * 1.4 + 40, sh = shadowExt + 40;
+    for (const ch of this.treeChunks) {
+      const d = Math.hypot(ch.cx - tg.x, ch.cz - tg.z) - 34;
+      const m = ch.mesh;
+      m.visible = d < vis;
+      if (!m.visible) continue;
+      const lod = d < hi ? 0 : 1;
+      if (lod !== ch.lod) { m.geometry = lod ? this.treeLo[ch.k] : this.treeHi[ch.k]; ch.lod = lod; }
+      m.castShadow = d < sh && lod === 0;
+    }
   }
   clearTrees(b) {
     const Z = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let j = 0; j < b.d; j++) for (let i = 0; i < b.w; i++) {
       const arr = this.treeCells.get((b.y + j) * this.map.W + b.x + i);
       if (!arr) continue;
-      for (const [k, idx] of arr) { this.treeMeshes[k].setMatrixAt(idx, Z); this.treeMeshes[k].instanceMatrix.needsUpdate = true; }
+      for (const [k, idx] of arr) { const [bk, j] = this.treeRef[k][idx]; bk.mesh.setMatrixAt(j, Z); bk.mesh.instanceMatrix.needsUpdate = true; }
     }
   }
 
@@ -411,7 +462,12 @@ class Game {
 
   // ---------- loop ----------
   frame() {
-    const now = performance.now(), raw = (now - this.last) / 1000; this.last = now;
+    const now = performance.now();
+    // Idle (nothing moving under the finger): 30 fps is plenty and keeps the phone cool.
+    const busy = this.rig.moving() || this.mode || this.anims.length || now - (this.rig.lastInput || 0) < 1500;
+    if (!busy && now - this.last < 31) return;
+    const raw = (now - this.last) / 1000; this.last = now;
+    if (busy) this.adaptResolution(raw);
     const dt = Math.min(0.05, raw);
     const t = (this.time += dt);
     this.acc += Math.min(raw, 5);
@@ -427,6 +483,10 @@ class Game {
     this.sun.position.copy(tg).addScaledVector(this.sunDir, ext * 3 + 50);
     this.sun.target.position.copy(tg);
     this.sun.castShadow = D < 120;
+    // The shadow map is a second full render: redo it only when the view or the city changes.
+    const key = Math.round(tg.x * 4) + ',' + Math.round(tg.z * 4) + ',' + Math.round(D * 2);
+    if (key !== this.shadowKey || this.anims.length || now - (this.shadowAt || 0) > 700) { this.sun.shadow.needsUpdate = true; this.shadowKey = key; this.shadowAt = now; }
+    this.updateTrees(tg, D, ext);
     this.sky.position.copy(this.camera.position);
     this.water.uniforms.uTime.value = t; worldUniforms.uTime.value = t;
     // construction animations

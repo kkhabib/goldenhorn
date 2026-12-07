@@ -5,14 +5,14 @@ export class CameraRig {
   constructor(camera, dom, map) {
     this.cam = camera; this.dom = dom; this.map = map;
     this.target = new THREE.Vector3(200, 0, 300);
-    this.dist = 34; this.yaw = -0.35; this.minD = 7; this.maxD = 300;
+    this.dist = 34; this.yaw = -0.35; this.minD = 7; this.maxD = 140;
     this.vel = new THREE.Vector2(); this.ty = 0;
     this.pointers = new Map();
     this.ray = new THREE.Raycaster();
     this.onTap = null; this.onDrag = null; this.dragMode = false; // dragMode: one finger positions build ghost
     this.bind();
   }
-  pitch() { const t = (this.dist - this.minD) / (this.maxD - this.minD); return THREE.MathUtils.lerp(0.62, 1.12, Math.pow(t, 0.5)); }
+  pitch() { const t = (this.dist - this.minD) / (this.maxD - this.minD); return THREE.MathUtils.lerp(0.6, 0.98, Math.pow(t, 0.6)); }
   update(dt) {
     if (this.pointers.size === 0 && this.vel.lengthSq() > 1e-4) {
       this.target.x += this.vel.x * dt; this.target.z += this.vel.y * dt;
@@ -64,6 +64,7 @@ export class CameraRig {
   }
   bind() {
     const el = this.dom;
+    for (const t of ['pointerdown', 'pointermove', 'wheel']) el.addEventListener(t, () => { this.lastInput = performance.now(); }, { passive: true });
     const L = (e) => { const [x, y] = view.local(e.clientX, e.clientY); return { pointerId: e.pointerId, button: e.button, pointerType: e.pointerType, clientX: x, clientY: y }; };
     el.addEventListener('pointerdown', ev => {
       el.setPointerCapture(ev.pointerId); const e = L(ev);
@@ -133,5 +134,6 @@ export class CameraRig {
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     return { len: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), mx, my, dist0: this.dist, yaw0: this.yaw, world: this.groundAt(mx, my) || this.target.clone() };
   }
+  moving() { return this.pointers.size > 0 || this.vel.lengthSq() > 1e-4; }
   flyTo(x, z, dist) { this.target.x = x; this.target.z = z; if (dist) this.dist = dist; this.vel.set(0, 0); }
 }

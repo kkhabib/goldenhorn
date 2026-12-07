@@ -1,5 +1,5 @@
 // Offline cache: network-first for the page, cache-first for hashed assets and data.
-const CACHE = 'goldenhorn-v2';
+const CACHE = 'goldenhorn-v3';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

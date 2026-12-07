@@ -655,6 +655,10 @@ export function wallTower() {
 export function treeCypress() { const b = new B(); b.cyl(0.018, 0.026, 0.08, 0, 0, 0, P.woodD, 5); b.cone(0.085, 0.42, 0, 0.06, 0, P.cypress, 8); b.cone(0.07, 0.32, 0, 0.32, 0, '#2f4b2f', 8); b.cone(0.045, 0.18, 0, 0.56, 0, '#33502f', 7); return b.build(0.3, 0.5); }
 export function treeRound() { const b = new B(); b.cyl(0.022, 0.035, 0.18, 0, 0, 0, P.woodD, 6); b.sphere(0.17, 0, 0.3, 0, '#56762f', 1, 0.85, 1, 1); b.sphere(0.12, 0.1, 0.26, 0.05, '#4d6c2a', 1, 0.9, 1, 0); b.sphere(0.11, -0.08, 0.36, -0.04, '#668a38', 1, 0.9, 1, 0); return b.build(0.4, 0.45); }
 export function treePine() { const b = new B(); b.cyl(0.018, 0.03, 0.34, 0, 0, 0, '#6b4a2f', 6); b.sphere(0.2, 0, 0.38, 0, '#456126', 1, 0.42, 1, 1); b.sphere(0.12, 0.12, 0.42, 0.04, '#506d2c', 1, 0.45, 1, 0); return b.build(0.25, 0.4); }
+// far-distance versions of the trees: a handful of triangles each
+export function treeCypressLo() { const b = new B(); const g = new THREE.ConeGeometry(0.08, 0.66, 5, 1); g.translate(0, 0.39, 0); b.add(g, P.cypress, 0, 0, 0); return b.build(0.3, 0.5); }
+export function treeRoundLo() { const b = new B(); const g = new THREE.IcosahedronGeometry(0.19, 0); g.scale(1, 0.85, 1); g.translate(0, 0.32, 0); b.add(g, '#56762f', 0, 0, 0); return b.build(0.4, 0.45); }
+export function treePineLo() { const b = new B(); const g = new THREE.IcosahedronGeometry(0.2, 0); g.scale(1, 0.45, 1); g.translate(0, 0.4, 0); b.add(g, '#456126', 0, 0, 0); return b.build(0.25, 0.4); }
 export function boat() {
   const b = new B();
   const hull = new THREE.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); hull.scale(0.75, 0.55, 2.8);
