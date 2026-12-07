@@ -1,0 +1,10 @@
+Golden Horn sprite credits
+
+atlas0-atlas4: original sprites made for Golden Horn.
+
+atlas9 contains free CC0 (public domain) art from OpenGameArt.org:
+- "Western-European Medieval Houses", "Medieval Wooden Guard Tower", "Medieval Stone Guard Tower",
+  "Medieval Barracks", "Medieval Archery Range", "Medieval Stable", "Medieval Blacksmith",
+  "Western-European Castle" (all Isometric 2.5D) by feudalwars. https://opengameart.org/users/feudalwars
+- "Free isometric plants pack" by rubberduck. https://opengameart.org/content/free-isometric-plants-pack
+CC0 needs no attribution; it is given here with thanks.

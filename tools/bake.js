@@ -2,6 +2,7 @@
 // packs them into atlases and hands them to the Playwright script that saves them.
 import * as THREE from 'three';
 import * as M from '../src/models.js';
+import * as R from '../src/rtsmodels.js';
 import { TW, BAKE } from '../src/iso.js';
 
 const SS = 2;                                   // supersampling
@@ -100,7 +101,6 @@ function trim(sp) { // crop fully transparent margins
 export async function run() {
   const S = {};
   const add = (name, sp) => { S[name] = trim(sp); };
-  const R = r => -r * Math.PI / 2 * -1; // matches the 3D game's rotation (rot * 90°)
   for (const t of [0, 1, 2]) for (let v = 0; v < 4; v++) add(`house${t}_${v}`, bake(mesh(M.MODELS['house' + t][v])));
   for (let m = 0; m < 16; m++) add(`road_${m}`, bake(mesh(M.MODELS.road[m]), { shadow: false }));
   for (const k of Object.keys(M.MODELS)) {
@@ -130,6 +130,10 @@ export async function run() {
   for (let i = 0; i < 4; i++) { add(`bush_${i}`, bake(mesh(M.bush(31 + i * 977), rnd() * 6.28, 1.2))); add(`rock_${i}`, bake(mesh(M.rock(53 + i * 571), rnd() * 6.28, 1.2))); add(`flw_${i}`, bake(mesh(M.flowers(71 + i * 311)), { shadow: false })); }
   const folk = [['#b8402f', '#e8c35a'], ['#3d6fb0', '#f0e6cc'], ['#6f9a4a', '#d0943a'], ['#c8964a', '#5a3a2a', '#c23a2e'], ['#f2ead8', '#2f5fa0'], ['#8a4f9a', '#f0cc60']];
   folk.forEach((f, i) => add(`walker_${i}`, bake(mesh(M.person(f[0], f[1], f[2]), 0.6, 1.25))));
+  add('kervansaray_0', bake(mesh(R.kervansaray())));
+  add('farm_0', bake(mesh(R.farmField()), { shadow: false }));
+  for (let i = 0; i < 3; i++) { add(`berry_${i}`, bake(mesh(R.fruitBush(13 + i * 101), rnd() * 6.28, 1.3))); add(`stone_${i}`, bake(mesh(R.stonePile(17 + i * 211), rnd() * 6.28, 1.4))); add(`gold_${i}`, bake(mesh(R.goldPile(19 + i * 307), rnd() * 6.28, 1.4))); }
+  for (const [pk, pose] of Object.entries(R.POSES)) for (let d = 0; d < 8; d++) add(`v_${d}_${pk}`, bake(mesh(R.villager('#e9dfc8', '#b8272a', pose), d * Math.PI / 4, 1.5)));
   // shelf-pack into 2048² atlases
   const names = Object.keys(S).sort((a, b) => S[b].canvas.height - S[a].canvas.height);
   const SZ = 2048, atlases = []; let cur = null, x = 0, y = 0, rowH = 0;

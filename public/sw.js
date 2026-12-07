@@ -1,6 +1,6 @@
 // Offline cache: network-first for the page, cache-first for assets and data.
 // Bump CACHE on every release: old caches are deleted when the new worker activates.
-const CACHE = 'goldenhorn-v4';
+const CACHE = 'goldenhorn-v5';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

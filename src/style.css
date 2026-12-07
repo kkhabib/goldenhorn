@@ -158,3 +158,45 @@ body.compact .cat { padding: 5px 10px 5px 6px; font-size: 11px; }
 body.compact .cat .ci { width: 24px; height: 24px; }
 body.compact #build { max-width: calc(100% - 200px); }
 body.narrow .cat span:not(.ci) { display: none; } body.narrow .cat { padding: 5px; }
+
+/* ---- RTS HUD ---- */
+#build { display: none; }
+#build.on { display: flex; }
+#idleBtn { position: relative; padding: 8px; color: #d9cfb6; opacity: .75; }
+#idleBtn.has { opacity: 1; box-shadow: 0 0 0 1px #0c1a30, inset 0 0 0 3px var(--cobalt), inset 0 0 0 4px #ffd86b, 0 0 14px rgba(255,210,90,.55); animation: idlep 1.6s ease-in-out infinite; }
+@keyframes idlep { 50% { box-shadow: 0 0 0 1px #0c1a30, inset 0 0 0 3px var(--cobalt), inset 0 0 0 4px #ffd86b, 0 0 4px rgba(255,210,90,.2); } }
+#idleBtn b { position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #b8272a; color: #fff; font-size: 12px; line-height: 18px; text-align: center; padding: 0 4px; font-family: 'EB Garamond', serif; }
+#idleBtn b:empty { display: none; }
+#era { min-width: 132px; }
+#era .y { font-size: 14px; }
+#selbox { position: absolute; display: none; border: 1.5px solid #fff; background: rgba(255,255,255,.12); z-index: 4; pointer-events: none; border-radius: 2px; }
+#mini { width: 186px; padding: 6px; background: linear-gradient(180deg, var(--parch), var(--parch2)); }
+#mini canvas { box-shadow: none; border-radius: 0; }
+body.compact #mini { width: 150px; }
+#info .cost { display: inline-flex; gap: 4px; margin-left: 6px; font-size: 12px; font-family: 'EB Garamond', serif; }
+#info .cost span { display: inline-flex; align-items: center; gap: 1px; }
+#info .cost .ic { width: 14px; height: 14px; }
+#info .cost .no { color: #ff9a8a; }
+#info .btn.gold .cost .no { color: var(--red); }
+#info .btn { display: flex; align-items: center; justify-content: center; gap: 4px; }
+#info .btn .ic { width: 18px; height: 18px; }
+/* AoE-style bottom HUD: minimap left, selection panel right, build menu between */
+#info { top: auto; bottom: calc(8px + var(--sb)); width: 250px; max-height: calc(100% - 64px - var(--st)); }
+#build { left: calc(206px + var(--sl)); right: calc(266px + var(--sr)); transform: none; max-width: none; }
+#cards { max-width: 100%; }
+#cards.open { justify-content: flex-start; }
+body.building #cards, body.building #info, body.building #quest { display: none !important; }
+#tools { bottom: calc(70px + var(--sb)); }
+body.compact #info { width: 226px; }
+body.compact #info .long { display: none; }
+body.compact #info .hd { padding: 6px 34px 5px 12px; }
+body.compact #info .bd { padding: 4px 12px 0; }
+body.compact #info .btns { margin-top: 6px; }
+body.compact #info .btn { padding: 7px 8px; font-size: 12px; }
+body.compact #info .row { margin: 3px 0; font-size: 14px; }
+body.compact #info .rule { margin: 3px 0; }
+body.compact #build { left: calc(166px + var(--sl)); right: calc(240px + var(--sr)); }
+body.compact #quest { width: 196px; padding: 6px 10px 7px; top: calc(50px + var(--st)); }
+body.compact #quest .t { font-size: 14px; }
+body.compact .card { width: 78px; }
+body.compact .cat span:not(.ci) { display: none; } body.compact .cat { padding: 5px; }

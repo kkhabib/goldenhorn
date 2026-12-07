@@ -56,7 +56,14 @@ export class Camera2D {
       if (this.pointers.size === 1) {
         this.moved = false;
         if (this.dragMode && (e.type !== 'mouse' || e.button === 0)) this.onDrag?.('start', e.x, e.y);
+        else {
+          // hold still, then drag: box selection
+          clearTimeout(this.lpT);
+          const p0 = this.pointers.get(e.id);
+          this.lpT = setTimeout(() => { if (this.pointers.size === 1 && !this.moved) { this.boxing = { x0: p0.sx, y0: p0.sy }; this.onBox?.('start', p0.sx, p0.sy, p0.x, p0.y); } }, 330);
+        }
       } else if (this.pointers.size === 2) {
+        clearTimeout(this.lpT); if (this.boxing) { this.onBox?.('cancel'); this.boxing = null; }
         this.onDrag?.('cancel');
         const g = two(); this.gesture = { len: g.len, zoom: this.zoom, mx: g.mx, my: g.my };
       }
@@ -67,7 +74,8 @@ export class Camera2D {
       if (!p) { this.onHover?.(e.x, e.y); return; }
       const lx = p.x, ly = p.y, now = performance.now();
       p.x = e.x; p.y = e.y;
-      if (Math.hypot(p.x - p.sx, p.y - p.sy) > 8) this.moved = true;
+      if (this.boxing && this.pointers.size === 1) { this.onBox?.('move', this.boxing.x0, this.boxing.y0, p.x, p.y); return; }
+      if (Math.hypot(p.x - p.sx, p.y - p.sy) > 8) { this.moved = true; clearTimeout(this.lpT); }
       if (this.pointers.size === 1) {
         if (this.dragMode && (e.type !== 'mouse' || p.btn === 0)) { this.onDrag?.('move', e.x, e.y); return; }
         if (!this.moved) return;
@@ -89,6 +97,8 @@ export class Camera2D {
       const p = this.pointers.get(e.id);
       if (!p) return;
       this.pointers.delete(e.id);
+      clearTimeout(this.lpT);
+      if (this.boxing) { const b = this.boxing; this.boxing = null; if (!this.pointers.size) { this.onBox?.('end', b.x0, b.y0, p.x, p.y); return; } }
       if (this.pointers.size === 1) { const [q] = this.pointers.values(); q.sx = q.x; q.sy = q.y; this.gesture = null; this.wasMulti = true; return; }
       if (this.pointers.size === 0) {
         this.gesture = null;
