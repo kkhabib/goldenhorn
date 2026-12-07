@@ -15,6 +15,8 @@ import { BUILDINGS } from './data.js';
 import { UI } from './ui.js';
 import { mulberry32 } from './noise.js';
 import { Boats } from './boats.js';
+import { view } from './view.js';
+import { patchWorld, worldUniforms } from './fx.js';
 
 const SAVE_KEY = 'goldenhorn-save-v1';
 const BASE = import.meta.env.BASE_URL;
@@ -23,10 +25,11 @@ const progress = p => { lbar.style.width = (p * 100) + '%'; return new Promise(r
 
 class Game {
   async start() {
+    view.update();
     const canvas = document.getElementById('c');
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.setSize(view.W, view.H, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
     renderer.shadowMap.enabled = true;
@@ -34,10 +37,10 @@ class Game {
 
     const scene = this.scene = new THREE.Scene();
     scene.fog = new THREE.Fog('#c8d5d9', 100, 600);
-    const camera = this.camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 5000);
+    const camera = this.camera = new THREE.PerspectiveCamera(38, view.W / view.H, 0.3, 5000);
 
     // warm late-afternoon light, Anno style
-    this.sunDir = new THREE.Vector3(-0.55, 0.62, 0.35).normalize();
+    this.sunDir = new THREE.Vector3(-0.6, 0.55, 0.42).normalize();
     const hemi = new THREE.HemisphereLight('#cfe0f2', '#8a7452', 1.25);
     scene.add(hemi);
     const sun = this.sun = new THREE.DirectionalLight('#ffe1b5', 2.9);
@@ -51,6 +54,7 @@ class Game {
     await map.load(BASE);
     await progress(0.3);
     this.terrain = buildTerrain(map, scene);
+    this.terrain.mat.userData.key = 'terrain'; patchWorld(this.terrain.mat);
     await progress(0.45);
     this.water = buildWater(map, scene, this.sunDir);
     this.sky = buildSky(scene);
@@ -95,6 +99,7 @@ class Game {
     this.sim.s.real = Date.now();
 
     addEventListener('resize', () => this.resize());
+    addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.save();
       else {
@@ -122,8 +127,9 @@ class Game {
   }
 
   resize() {
-    this.renderer.setSize(innerWidth, innerHeight, false);
-    this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
+    view.update();
+    this.renderer.setSize(view.W, view.H, false);
+    this.camera.aspect = view.W / view.H; this.camera.updateProjectionMatrix();
   }
 
   // ---------- world ----------
@@ -207,8 +213,9 @@ class Game {
     this.treeMeshes = {};
     for (const k of Object.keys(lists)) {
       const im = new THREE.InstancedMesh(geos[k], this.pools.mat, lists[k].length);
-      lists[k].forEach((m, i) => im.setMatrixAt(i, m));
-      im.castShadow = true; im.receiveShadow = false;
+      const c = new THREE.Color();
+      lists[k].forEach((m, i) => { im.setMatrixAt(i, m); const v = r(); c.setRGB(0.82 + v * 0.3, 0.85 + v * 0.25 + r() * 0.06, 0.8 + r() * 0.2); im.setColorAt(i, c); });
+      im.castShadow = true; im.receiveShadow = true;
       this.scene.add(im); this.treeMeshes[k] = im;
     }
     this.treeCount = lists.cy.length + lists.rd.length + lists.pn.length;
@@ -257,14 +264,20 @@ class Game {
   }
   matFor(b, scaleY = 1) {
     const fp = this.map.footprint(b.x, b.y, b.w, b.d);
-    const y0 = b.type === 'road' ? (fp.min + fp.max) / 2 + 0.02 : fp.max;
+    const y0 = Math.max(0.18, b.type === 'road' ? (fp.min + fp.max) / 2 + 0.02 : fp.max);
     return new THREE.Matrix4().compose(new THREE.Vector3(b.x + b.w / 2, y0, b.y + b.d / 2),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.type === 'road' ? 0 : b.rot * Math.PI / 2), new THREE.Vector3(1, scaleY, 1));
   }
   addEnt(b, animate = true) {
     const [k, v] = this.modelKey(b);
     const pool = this.pools.get(k + ':' + v, M.MODELS[k][v], { cast: b.type !== 'road' });
-    const id = pool.add(this.matFor(b, animate && b.type !== 'road' ? 0.01 : 1));
+    let tint = null;
+    if (b.type === 'house' || b.type === 'road') {
+      const r = ((b.id * 2654435761) >>> 0) / 4294967296, r2 = ((b.id * 1597334677) >>> 0) / 4294967296;
+      const k = b.type === 'road' ? 0.94 + r * 0.1 : 0.9 + r * 0.14;
+      tint = new THREE.Color(k, k * (0.98 + r2 * 0.04), k * (0.95 + r2 * 0.06));
+    }
+    const id = pool.add(this.matFor(b, animate && b.type !== 'road' ? 0.01 : 1), tint);
     const e = { pool, id, mask: b.type === 'road' ? v : undefined };
     this.ents.set(b.id, e);
     if (animate && b.type !== 'road') this.anims.push({ b, e, t: 0 });
@@ -333,7 +346,7 @@ class Game {
     this.rig.dragMode = true;
     this.terrain.uniforms.uGrid.value = 1;
     // start ghost at screen centre
-    this.moveGhost(innerWidth / 2, innerHeight / 2);
+    this.moveGhost(view.W / 2, view.H / 2);
     this.ui.buildMode(true, type);
   }
   exitBuild(ui = true) {
@@ -348,7 +361,17 @@ class Game {
     const c = this.cellAt(sx, sy - (this.touchLift || 0));
     if (!c) return;
     const [w, d] = this.sim.dims(this.mode.type, this.mode.rot);
-    this.mode.x = Math.round(c.p.x - w / 2); this.mode.y = Math.round(c.p.z - d / 2);
+    let gx = Math.round(c.p.x - w / 2), gy = Math.round(c.p.z - d / 2);
+    // coastal buildings snap to the nearest valid shore spot
+    if (BUILDINGS[this.mode.type].coast && !this.sim.check(this.mode.type, gx, gy, this.mode.rot, { free: true }).ok) {
+      let best = null, bd = 1e9;
+      for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
+        const dd = i * i + j * j; if (dd >= bd) continue;
+        if (this.sim.check(this.mode.type, gx + i, gy + j, this.mode.rot, { free: true }).ok) { best = [gx + i, gy + j]; bd = dd; }
+      }
+      if (best) [gx, gy] = best;
+    }
+    this.mode.x = gx; this.mode.y = gy;
     this.updateGhost();
   }
   updateGhost() {
@@ -398,14 +421,14 @@ class Game {
     const D = this.rig.dist;
     this.scene.fog.near = D * 1.6 + 20; this.scene.fog.far = D * 6 + 160;
     const tg = this.rig.target;
-    const ext = Math.min(60, D * 1.1 + 6);
+    const ext = Math.min(90, D * 1.7 + 10);
     const sc = this.sun.shadow.camera;
-    sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = ext * 4 + 60; sc.updateProjectionMatrix();
-    this.sun.position.copy(tg).addScaledVector(this.sunDir, ext * 2 + 20);
+    sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = ext * 7 + 120; sc.updateProjectionMatrix();
+    this.sun.position.copy(tg).addScaledVector(this.sunDir, ext * 3 + 50);
     this.sun.target.position.copy(tg);
     this.sun.castShadow = D < 120;
     this.sky.position.copy(this.camera.position);
-    this.water.uniforms.uTime.value = t;
+    this.water.uniforms.uTime.value = t; worldUniforms.uTime.value = t;
     // construction animations
     for (let i = this.anims.length - 1; i >= 0; i--) {
       const a = this.anims[i]; a.t += dt / 0.7;
@@ -432,7 +455,7 @@ class Game {
 }
 
 const game = new Game();
-window.game = game;
+window.game = game; window.__M = M; window.__THREE = THREE;
 game.start().catch(e => { console.error(e); document.getElementById('loading').innerHTML = '<div style="padding:30px;color:#f6eedb">Failed to start: ' + e.message + '</div>'; });
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(BASE + 'sw.js').catch(() => {});

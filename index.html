@@ -9,16 +9,14 @@
   <meta name="apple-mobile-web-app-title" content="Golden Horn" />
   <meta name="theme-color" content="#0d1418" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
-  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/gh-180.png" />
+  <link rel="icon" href="./icons/gh-192.png" />
   <title>Golden Horn</title>
   <meta name="claude:search" content="A 3D city-building game set in Ottoman Istanbul in 1453, on a real map of the Golden Horn, Bosphorus and Princes Islands. Players place homes, mosques, markets and production chains, grow peasants into artisans and merchants, and claim districts. Stylized low-poly look with warm light, sailing ships and touch controls, in the spirit of classic historical city builders." />
 </head>
 <body>
-  <canvas id="c"></canvas>
-  <div id="loading"><div><div class="t">GOLDEN HORN</div><div class="s">Konstantiniyye, 1453</div><div class="bar"><i id="lbar" style="width:5%"></i></div></div></div>
-  <div id="rotate"><div><div class="phone"></div><div class="t">Turn your phone sideways</div></div></div>
-  <div id="ui"></div>
+  <div id="app"><canvas id="c"></canvas><div id="ui"></div></div>
+  <div id="loading"><div><div class="t">GOLDEN HORN</div><div class="s">Konstantiniyye, 1453</div><div class="lb"><i id="lbar" style="width:5%"></i></div></div></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { view } from './view.js';
 
 export class CameraRig {
   constructor(camera, dom, map) {
@@ -33,8 +34,7 @@ export class CameraRig {
     this.dist = THREE.MathUtils.clamp(this.dist, this.minD, this.maxD);
   }
   groundAt(cx, cy, y = this.target.y) {
-    const r = this.dom.getBoundingClientRect();
-    const ndc = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    const ndc = new THREE.Vector2(cx / view.W * 2 - 1, -(cy / view.H) * 2 + 1);
     this.ray.setFromCamera(ndc, this.cam);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
     const out = new THREE.Vector3();
@@ -42,8 +42,7 @@ export class CameraRig {
   }
   // precise terrain pick by marching along the ray
   pick(cx, cy) {
-    const r = this.dom.getBoundingClientRect();
-    const ndc = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    const ndc = new THREE.Vector2(cx / view.W * 2 - 1, -(cy / view.H) * 2 + 1);
     this.ray.setFromCamera(ndc, this.cam);
     const o = this.ray.ray.origin, d = this.ray.ray.direction;
     let t = 0, prev = null;
@@ -65,8 +64,9 @@ export class CameraRig {
   }
   bind() {
     const el = this.dom;
-    el.addEventListener('pointerdown', e => {
-      el.setPointerCapture(e.pointerId);
+    const L = (e) => { const [x, y] = view.local(e.clientX, e.clientY); return { pointerId: e.pointerId, button: e.button, pointerType: e.pointerType, clientX: x, clientY: y }; };
+    el.addEventListener('pointerdown', ev => {
+      el.setPointerCapture(ev.pointerId); const e = L(ev);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), btn: e.button });
       this.vel.set(0, 0);
       if (this.pointers.size === 1) {
@@ -78,7 +78,8 @@ export class CameraRig {
         this.gesture = this.twoState();
       }
     });
-    el.addEventListener('pointermove', e => {
+    el.addEventListener('pointermove', ev => {
+      const e = L(ev);
       const p = this.pointers.get(e.pointerId);
       if (!p) { this.onHover?.(e.clientX, e.clientY); return; }
       const lastX = p.x, lastY = p.y;
@@ -106,7 +107,8 @@ export class CameraRig {
         if (now) { this.target.x += this.gesture.world.x - now.x; this.target.z += this.gesture.world.z - now.z; }
       }
     });
-    const end = e => {
+    const end = ev => {
+      const e = L(ev);
       const p = this.pointers.get(e.pointerId);
       if (!p) return;
       this.pointers.delete(e.pointerId);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { fbm2, vnoise } from './noise.js';
 
 const C = (hex) => new THREE.Color(hex);
-const SAND = C('#dcc48e'), WETSAND = C('#b59d6e'), GRASS1 = C('#5a8634'), GRASS2 = C('#7c9a3e'), DRY = C('#a59a58'), MEADOW = C('#98a24a'), DARKG = C('#4b7330'),
+const SAND = C('#dcc48e'), WETSAND = C('#b59d6e'), GRASS1 = C('#557f37'), GRASS2 = C('#6e8f3f'), DRY = C('#a59a58'), MEADOW = C('#98a24a'), DARKG = C('#4b7330'),
   ROCK = C('#9a8d7a'), SEABED = C('#5d7f73'), DEEP = C('#2e4d58'), FOREST = C('#566f33');
 
 export function buildTerrain(map, scene) {

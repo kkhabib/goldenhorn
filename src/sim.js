@@ -76,10 +76,10 @@ export class Sim {
     if (!opts.ignoreOwner && !this.ownedId(fp.region)) return { ok: false, why: 'Claim this region first', claim: fp.region };
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) if (this.occ[(y + j) * m.W + x + i]) return { ok: false, why: 'Space is taken' };
     const slope = fp.max - fp.min;
-    if (slope > (def.steep ? 1.4 : (w * d > 1 ? 0.75 : 0.6))) return { ok: false, why: 'Too steep' };
-    if (fp.min < 0.1) return { ok: false, why: 'Too close to the water' };
+    if (slope > (def.steep ? 1.8 : (w * d > 1 ? 1.2 : 1.0))) return { ok: false, why: 'Ground is too steep here' };
+    if (fp.min < -0.7) return { ok: false, why: 'Too far out in the water' };
     let sea = null;
-    if (def.coast) { sea = m.touchesSea(x, y, w, d); if (!sea) return { ok: false, why: 'Must touch the sea' }; }
+    if (def.coast) { sea = m.touchesSea(x, y, w, d); if (!sea) return { ok: false, why: 'Must stand on the shore' }; }
     if (def.island && !m.islandIds.has(fp.region)) return { ok: false, why: 'Only on the Princes\' Islands' };
     if (def.unique && this.s.b.some(b => b.type === type)) return { ok: false, why: 'Already built' };
     if (def.trees && !opts.ignoreTrees && this.treesNear(x, y, 3) < 4) return { ok: false, why: 'Needs forest nearby' };

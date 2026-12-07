@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BUILDINGS, CATS, GOODS, GOOD_ORDER, TIERS, ERAS, REGION_COST } from './data.js';
 import { ICONS } from './icons.js';
 import * as M from './models.js';
+import { view } from './view.js';
 
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const fmt = (n) => { n = Math.floor(n); return Math.abs(n) >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : n.toLocaleString('en-US'); };
@@ -16,12 +17,12 @@ export class UI {
     root.innerHTML = `
       <div id="top">
         <div id="res" class="panel"></div>
-        <div id="era" class="panel"><div class="y num"></div><div class="n"></div></div>
-        <div class="btn-round panel" id="menuBtn">${ICONS.menu}</div>
+        <div id="era" class="panel cob"><div class="y num"></div><div class="n"></div></div>
+        <div class="btn-round panel cob" id="menuBtn">${ICONS.menu}</div>
       </div>
       <div id="quest" class="panel"></div>
-      <div id="build"><div id="cards" class="panel"></div><div id="cats" class="panel"></div></div>
-      <div id="tools"><div class="btn-round panel" id="rotBtn">${ICONS.rotate}</div><div class="btn-round panel" id="xBtn">${ICONS.close}</div></div>
+      <div id="build"><div id="cards" class="panel"></div><div id="cats" class="panel cob"></div></div>
+      <div id="tools"><div class="btn-round panel cob" id="rotBtn">${ICONS.rotate}</div><div class="btn-round panel cob" id="xBtn">${ICONS.close}</div></div>
       <div id="hint" class="panel"></div>
       <div id="info" class="panel"></div>
       <div id="toasts"></div>
@@ -31,7 +32,7 @@ export class UI {
     this.thumbs = this.renderThumbs();
     const cats = this.el('cats');
     for (const c of CATS) {
-      const b = $(`<div class="cat" data-k="${c.key}">${c.name}</div>`);
+      const b = $(`<div class="cat" data-k="${c.key}"><span class="ci">${ICONS['c_' + c.key]}</span><span>${c.name}</span></div>`);
       b.onclick = () => this.openCat(this.cat === c.key ? null : c.key);
       cats.appendChild(b);
     }
@@ -41,8 +42,8 @@ export class UI {
     this.el('quest').onclick = () => this.el('quest').classList.toggle('min');
     this.drawMini();
     this.el('mini').onclick = (e) => {
-      const r = e.currentTarget.querySelector('canvas').getBoundingClientRect();
-      this.g.rig.flyTo((e.clientX - r.left) / r.width * this.g.map.W, (e.clientY - r.top) / r.height * this.g.map.H);
+      const c = e.currentTarget.querySelector('canvas');
+      this.g.rig.flyTo(e.offsetX / c.clientWidth * this.g.map.W, e.offsetY / c.clientHeight * this.g.map.H);
     };
     this.ready = true;
     this.tick();
@@ -57,14 +58,15 @@ export class UI {
     const dl = new THREE.DirectionalLight('#ffe6c0', 2.6); dl.position.set(-3, 5, 4); sc.add(dl);
     const cam = new THREE.PerspectiveCamera(30, 1 / 0.74, 0.1, 100);
     const out = {};
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    r.localClippingEnabled = true;
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01)] });
     for (const type of Object.keys(BUILDINGS)) {
       const key = type === 'house' ? 'house1' : type;
-      const geo = M.MODELS[key][type === 'house' ? 2 : 0];
+      const geo = M.MODELS[key][type === 'house' ? 2 : type === 'road' ? 15 : 0];
       const mesh = new THREE.Mesh(geo, mat); sc.add(mesh);
-      const bb = new THREE.Box3().setFromObject(mesh); bb.min.y = Math.max(bb.min.y, -0.05);
+      const bb = new THREE.Box3().setFromObject(mesh); bb.min.y = Math.max(bb.min.y, 0);
       const c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()).length();
-      cam.position.set(c.x + s * 0.95, c.y + s * 0.85, c.z + s * 1.25); cam.lookAt(c);
+      cam.position.set(c.x + s * 0.8, c.y + s * 0.75, c.z + s * 1.1); cam.lookAt(c);
       r.render(sc, cam);
       out[type] = r.domElement.toDataURL();
       sc.remove(mesh);
@@ -118,7 +120,7 @@ export class UI {
         if (d.era && sim.s.era < d.era) lock = ERAS[d.era].name;
         else lock = Object.entries(d.unlock).map(([k, v]) => `${v} ${TIERS.find(t => t.key === k).plural.toLowerCase()}`).join(', ');
       }
-      const c = $(`<div class="card ${unlocked ? '' : 'locked'} ${this.g.mode?.type === type ? 'on' : ''}"><img src="${this.thumbs[type]}"/><div class="nm">${d.name}</div><div class="cost num">${cost}</div>${lock ? `<div class="lk">${ICONS.lock ? '' : ''}Needs<br>${lock}</div>` : ''}</div>`);
+      const c = $(`<div class="card ${unlocked ? '' : 'locked'} ${this.g.mode?.type === type ? 'on' : ''}"><div class="im"><img src="${this.thumbs[type]}"/></div><div class="nm">${d.name}</div><div class="cost num">${cost}</div>${lock ? `<div class="lk">Needs<br>${lock}</div>` : ''}</div>`);
       c.onclick = () => {
         if (!unlocked) { this.toast(`<b>${d.name}</b> unlocks with ${lock}`); return; }
         if (this.g.mode?.type === type) { this.g.exitBuild(); return; }
@@ -151,15 +153,16 @@ export class UI {
     for (const g of GOOD_ORDER) {
       const v = s.goods[g];
       if (v <= 0 && !['wood', 'stone', 'fish'].includes(g)) continue;
-      h += `<div class="chip num ${v >= cap ? 'full' : ''}">${ic(g)}${Math.floor(v)}</div>`;
+      h += `<div class="chip num ${v >= cap ? 'full' : v < 1 ? 'zero' : ''}">${ic(g)}${Math.floor(v)}</div>`;
     }
     this.el('res').innerHTML = h;
     const era = ERAS[s.era];
     this.el('era').querySelector('.y').textContent = `${sim.year}`;
     this.el('era').querySelector('.n').textContent = era.name;
     const q = sim.activeQuest();
-    this.el('quest').innerHTML = q ? `<div class="h">${ic('scroll')}FIRMAN OF THE SULTAN</div><div class="t">${q.text}</div><div class="r num">Reward: ${Object.entries(q.reward).map(([k, v]) => `${ic(k)}${fmt(v)}`).join(' ')}</div>`
+    const qh = q ? `<div class="h">${ic('scroll')}FIRMAN OF THE SULTAN</div><div class="t">${q.text}</div><div class="r num">Reward ${Object.entries(q.reward).map(([k, v]) => `<span>${ic(k)} ${fmt(v)}</span>`).join(' ')}</div>`
       : `<div class="h">${ic('scroll')}ALL FIRMANS FULFILLED</div><div class="t">More arrive with future updates.</div>`;
+    if (qh !== this.lastQ) { this.el('quest').innerHTML = qh; this.lastQ = qh; }
     if (this.g.selected && this.el('info').classList.contains('on')) this.showInfo(this.g.selected, true);
     if (this.cat && (this.tickN = (this.tickN || 0) + 1) % 3 === 0) this.renderCards();
     this.drawMiniCam();
@@ -170,7 +173,7 @@ export class UI {
     if (type === 'quest') { this.toast(`<b>Firman fulfilled</b><br>${d.text}`, 4000); this.sfx('quest'); }
     if (type === 'unlock') this.toast(`<b>New building:</b> ${BUILDINGS[d].name}`, 4000);
     if (type === 'tier') this.toast(`<b>Artisans</b> can now settle! Give peasants fish and faith, and keep timber in stock.`, 6000);
-    if (type === 'era') this.modal(`<h2>${ERAS[d].name}</h2><p class="cinzel">${ERAS[d].sub}</p><div class="ornament"></div><p>Your city has entered a new age. Merchants, coffee and the Süleymaniye Mosque are now available.</p><div class="btns"><div class="btn" data-close>Continue</div></div>`);
+    if (type === 'era') this.modal(`<div class="kicker">A NEW AGE · ${ERAS[d].year}</div><h2>${ERAS[d].name}</h2><div class="rule"></div><p class="small">${ERAS[d].sub}</p><p>Your city has entered a new age. Merchants, coffee and the Süleymaniye Mosque are now available.</p><div class="btns"><div class="btn" data-close>Continue</div></div>`);
     if (type === 'claim') { this.drawMini(); this.toast(`<b>${this.g.map.regionByKey[d].name}</b> is now yours`); }
     if (type === 'upgrade' && d.tier === 1 && !this.firstArtisan) { this.firstArtisan = true; this.toast('<b>Your first artisans moved in!</b>', 4000); }
   }
@@ -182,20 +185,20 @@ export class UI {
     let h = `<div class="x" data-x>${ICONS.close}</div>`;
     if (b.type === 'house') {
       const T = TIERS[b.tier];
-      h += `<h3>${T.name}' house</h3><div class="sub">${owned ? '' : 'Not your region yet · '}${b.res} / ${T.max} residents</div><div class="ornament"></div>`;
-      h += `<div class="row">${ic('happy')}<div class="bar"><i style="width:${(b.h ?? 0) * 100}%"></i></div></div>`;
+      h += `<div class="hd"><h3>${T.name}' house</h3><div class="sub">${owned ? '' : 'Not your region yet · '}${b.res} of ${T.max} residents</div></div><div class="bd">`;
+      h += `<div class="row">${ic(T.key)}<span style="font-size:13px;color:var(--ink2)">Happiness</span><div class="bar good"><i style="width:${(b.h ?? 0) * 100}%"></i></div></div><div class="rule"></div>`;
       for (const g of Object.keys(T.goods)) {
         const ok = b.cov?.market && (sim.supply?.[g] ?? 0) > 0.9;
         h += `<div class="row">${ic(g)}${GOODS[g].name} <span class="${ok ? 'ok' : 'bad'}" style="margin-left:auto">${ok ? '✓' : b.cov?.market ? 'short' : 'no market'}</span></div>`;
       }
       for (const sv of T.services) {
         const ok = b.cov?.[sv];
-        h += `<div class="row"><span class="ic"></span>${BUILDINGS[sv].name} <span class="${ok ? 'ok' : 'bad'}" style="margin-left:auto">${ok ? '✓' : 'out of reach'}</span></div>`;
+        h += `<div class="row">${ic('c_public')}${BUILDINGS[sv].name} <span class="${ok ? 'ok' : 'bad'}" style="margin-left:auto">${ok ? '✓' : 'out of reach'}</span></div>`;
       }
       const next = TIERS[b.tier + 1];
       if (next) h += `<div class="sub" style="margin-top:6px">${sim.tierUnlocked(b.tier + 1) ? `Meets all needs and has ${T.upgrade ? Object.entries(T.upgrade).map(([k, v]) => v + ' ' + GOODS[k].name.toLowerCase()).join(' + ') : ''} in stock: becomes a ${next.name.toLowerCase()} house.` : `${next.plural} unlock later.`}</div>`;
     } else {
-      h += `<h3>${d.name}</h3><div class="sub">${d.desc}</div><div class="ornament"></div>`;
+      h += `<div class="hd"><h3>${d.name}</h3></div><div class="bd"><div class="sub">${d.desc}</div><div class="rule"></div>`;
       if (d.cycle) {
         const st = b.st || 'ok';
         h += `<div class="row"><span>${owned ? STATUS[st] : 'Inactive (region not claimed)'}</span></div>`;
@@ -209,6 +212,7 @@ export class UI {
       }
     }
     if (b.type !== 'market' || sim.count('market') > 1) h += `<div class="btns"><div class="btn red" data-demolish>Demolish</div></div>`;
+    h += '</div>';
     el.innerHTML = h; el.classList.add('on');
     el.querySelector('[data-x]').onclick = () => this.g.select(null);
     const dm = el.querySelector('[data-demolish]');
@@ -220,8 +224,9 @@ export class UI {
     const r = this.g.map.regionById[rid], cost = REGION_COST[r.key] ?? 5000, sim = this.g.sim;
     const isl = this.g.map.islandIds.has(rid);
     const el = this.el('info');
-    el.innerHTML = `<div class="x" data-x>${ICONS.close}</div><h3>${r.name}</h3><div class="sub">${isl ? 'One of the Princes\' Islands. Olives grow only here.' : 'A district of the city'}</div><div class="ornament"></div>
-      <div class="row num">${ic('akce')} Claim for ${fmt(cost)} akçe</div><div class="btns"><div class="btn" data-claim ${sim.s.akce < cost ? 'disabled' : ''}>${ICONS.flag ? '' : ''}Claim region</div></div>`;
+    el.innerHTML = `<div class="x" data-x>${ICONS.close}</div><div class="hd"><h3>${r.name}</h3><div class="sub">${isl ? 'One of the Princes\' Islands' : 'A district of the city'}</div></div><div class="bd">
+      <div class="sub">${isl ? 'Olives grow only on the islands. The sea around them is rich in fish.' : 'Claim it to build here. Any people already living here join your city.'}</div><div class="rule"></div>
+      <div class="row num">${ic('akce')} <b>${fmt(cost)}</b>&nbsp;akçe</div><div class="btns"><div class="btn gold" data-claim ${sim.s.akce < cost ? 'disabled' : ''}>Claim ${r.name}</div></div></div>`;
     el.classList.add('on');
     el.querySelector('[data-x]').onclick = () => { this.hideInfo(); this.g.setHighlight(0); };
     el.querySelector('[data-claim]').onclick = () => { if (sim.claim(r.key)) { this.hideInfo(); this.g.setHighlight(0); this.sfx('quest'); } else this.toast('Not enough akçe'); };
@@ -239,9 +244,9 @@ export class UI {
     return m;
   }
   welcome() {
-    setTimeout(() => this.modal(`<h2>Golden Horn</h2><p class="cinzel" style="font-size:15px;margin:0">Konstantiniyye, 1453</p><p class="cinzel" style="font-size:13px;color:var(--gold)">The city is yours, Sultan</p><div class="ornament"></div>
-      <p>The ancient capital is half empty after the siege. Bring people back: build homes around the Grand Bazaar, feed them, give them faith, and grow peasants into artisans and merchants.</p>
-      <p style="font-size:14px;color:var(--ink2)">One finger moves the map, pinch zooms, twist rotates. Tap a district across the water to claim it. The city keeps living while you are away.</p>
+    setTimeout(() => this.modal(`<div class="kicker">KONSTANTİNİYYE · 1453</div><h2>Golden Horn</h2><div class="rule"></div>
+      <p>The ancient capital is half empty after the siege. Bring its people back: build homes around the Grand Bazaar, feed them, give them faith, and raise peasants into artisans and merchants.</p>
+      <p class="small">One finger moves the map, pinch to zoom, twist to turn. Tap land across the water to claim it. Your city keeps living while you are away.</p>
       <div class="btns"><div class="btn" data-close>Begin</div></div>`), 400);
   }
   offline(rep) {
@@ -250,12 +255,12 @@ export class UI {
     let gains = `<div class="chip num money">${ic('akce')}${da >= 0 ? '+' : ''}${fmt(da)}</div>`;
     for (const g of GOOD_ORDER) { const d = rep.after.goods[g] - rep.before.goods[g]; if (Math.abs(d) >= 1) gains += `<div class="chip num">${ic(g)}${d > 0 ? '+' : ''}${Math.floor(d)}</div>`; }
     for (const t of TIERS) { const d = rep.after.pop[t.key] - rep.before.pop[t.key]; if (d) gains += `<div class="chip num">${ic(t.key)}${d > 0 ? '+' : ''}${d}</div>`; }
-    this.modal(`<h2>While you were away</h2><p class="cinzel" style="font-size:13px;color:var(--gold)">${h ? h + 'h ' : ''}${m}m of city life</p><div class="ornament"></div><div class="gains">${gains}</div>
-      ${rep.seconds >= 24 * 3600 ? '<p style="font-size:13px;color:var(--ink2)">The city records up to 24 hours at a time.</p>' : ''}<div class="btns"><div class="btn" data-close>Continue</div></div>`);
+    this.modal(`<div class="kicker">${h ? h + ' H ' : ''}${m} MIN OF CITY LIFE</div><h2>While you were away</h2><div class="rule"></div><div class="gains">${gains}</div>
+      ${rep.seconds >= 24 * 3600 ? '<p class="small">The chroniclers record up to 24 hours at a time.</p>' : ''}<div class="btns"><div class="btn" data-close>Continue</div></div>`);
   }
   menu() {
-    const m = this.modal(`<h2>Golden Horn</h2><div class="ornament"></div>
-      <p style="font-size:14px;color:var(--ink2)">Saved on this device automatically.</p>
+    const m = this.modal(`<div class="kicker">KONSTANTİNİYYE · ${this.g.sim.year}</div><h2>Golden Horn</h2><div class="rule"></div>
+      <p class="small">Your city is saved on this device automatically.</p>
       <div class="btns"><div class="btn" data-close>Resume</div><div class="btn ghost" data-save>Save now</div></div>
       <div class="btns"><div class="btn red" data-reset>New game</div></div>`);
     m.querySelector('[data-save]').onclick = () => { this.g.save(); this.toast('Saved'); m.classList.remove('on'); };

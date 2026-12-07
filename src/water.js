@@ -64,7 +64,7 @@ export function buildWater(map, scene, sunDir) {
         float shore = 1.0 - smoothstep(0.0, 0.8, -sd);
         float band = sin((-sd) * 7.0 - uTime * 1.8 + vn(p*2.0)*4.0) * 0.5 + 0.5;
         float foam = shore * (0.55 + 0.45 * band) * smoothstep(0.35, 0.75, vn(p*4.0 + uTime*0.2) * 0.6 + shore*0.6);
-        col = mix(col, vec3(0.95,0.97,0.96), clamp(foam, 0.0, 0.85));
+        col = mix(col, vec3(0.93,0.95,0.93), clamp(foam * 0.75, 0.0, 0.7));
         // sparkle
         col += vec3(1.0,0.9,0.75) * smoothstep(0.93, 1.0, wav(p*3.0 + 13.0)) * 0.12 * (1.0-depth*0.5);
         gl_FragColor = vec4(col, 1.0);
